@@ -27,16 +27,22 @@ metadata:
 
 **Bottom line:** 一处配置（aimaxhug），多模型别名，图生图默认与参考图同尺寸，支持 OpenClaw。
 
+## 目录与清理
+
+- **用户上传的图片**：放入本 skill 目录下的 **`image/`**，图生图时使用 `--image image/文件名`（或相对路径，脚本会相对于 skill 根目录解析）。
+- **生成的图片**：默认写入 **`output/`** 目录（不指定 `--output` 时即为 `output/output.png`）。
+- **默认清理**：每次单次生图前会自动清理 **`image/`** 与 **`output/`** 下**超过 30 天**的文件，避免占用量累计；加 `--no-cleanup` 可跳过清理。
+
 ## Quick Start
 
 从本 skill 所在目录（`image-generation/`）执行，或将 `{baseDir}` 替换为该目录路径：
 
 ```bash
-# 文生图
-python {baseDir}/script/run-imagegen.py --prompt "一只可爱的猫，卡通风格" --output out.png
+# 文生图（输出到 output/output.png）
+python {baseDir}/script/run-imagegen.py --prompt "一只可爱的猫，卡通风格"
 
-# 图生图/编辑
-python {baseDir}/script/run-imagegen.py --prompt "改成油画风格" --image ref.png --output out.png
+# 图生图/编辑（参考图放 image/，输出到 output/）
+python {baseDir}/script/run-imagegen.py --prompt "改成油画风格" --image image/ref.png
 ```
 
 ## Usage
@@ -51,12 +57,17 @@ python {baseDir}/script/run-imagegen.py --prompt "your prompt" --output output.p
 
 ### 图生图/编辑
 
+将用户上传的参考图保存到 **`image/`** 目录后执行：
+
 ```bash
-python {baseDir}/script/run-imagegen.py --prompt "edit instructions" --image source.png --output output.png
+python {baseDir}/script/run-imagegen.py --prompt "edit instructions" --image image/source.png
 ```
+
+不指定 `--output` 时生成图写入 **`output/output.png`**；也可指定 `--output output/自定义名.png`。
 
 - 默认输出尺寸为**用户传入的第一张参考图的尺寸**（不足最小像素时按比例放大）。
 - 可选：`--size 16:9`、`--width` / `--height`；或通过环境变量 `IMAGE_WIDTH`、`IMAGE_HEIGHT` 配置统一尺寸。
+- 加 `--no-cleanup` 可跳过本次对 image/、output/ 的 30 天清理。
 
 支持的输入格式：PNG, JPG, JPEG, GIF, WEBP（参考图）。
 
@@ -92,17 +103,17 @@ python {baseDir}/script/run-imagegen.py --prompt "edit instructions" --image sou
 ## Examples
 
 ```bash
-# 文生图
-python {baseDir}/script/run-imagegen.py --prompt "海边日落，写实风格" --output sunset.png
+# 文生图（输出到 output/output.png）
+python {baseDir}/script/run-imagegen.py --prompt "海边日落，写实风格"
 
-# 文生图并指定 16:9
-python {baseDir}/script/run-imagegen.py --prompt "城市天际线" --output city.png --size 16:9
+# 文生图并指定 16:9，输出到 output/city.png
+python {baseDir}/script/run-imagegen.py --prompt "城市天际线" --output output/city.png --size 16:9
 
-# 图生图：默认使用参考图尺寸
-python {baseDir}/script/run-imagegen.py --prompt "改成水彩风格" --image photo.jpg --output watercolor.png
+# 图生图：参考图在 image/，默认使用参考图尺寸，输出到 output/
+python {baseDir}/script/run-imagegen.py --prompt "改成水彩风格" --image image/photo.jpg
 
 # 图生图并指定尺寸
-python {baseDir}/script/run-imagegen.py --prompt "改成水彩风格" --image photo.jpg --output watercolor.png --size 16:9
+python {baseDir}/script/run-imagegen.py --prompt "改成水彩风格" --image image/photo.jpg --output output/watercolor.png --size 16:9
 ```
 
 更多配置项、尺寸规则与 OpenClaw 示例见 [reference.md](reference.md)。

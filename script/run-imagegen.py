@@ -11,6 +11,7 @@ AI 生图脚本 - 步骤 4 首尾帧图片、角色参考
   - 图生图/编辑：POST /v1/images/edits
 环境变量: .env 中 aimaxhug 段落 IMAGE_BASE_URL/CHAT_BASE_URL、IMAGE_API_KEY/CHAT_API_KEY、IMAGE_MODEL
 模型别名: banana pro / G3 -> gemini-3-pro-image-preview；banana 2 / B2 -> gemini-3.1-flash-image-preview；即梦5.0 / seedream -> doubao-seedream-5-0-260128
+目录: 用户上传图放入 image/，生成图默认写入 output/；默认清理 image/、output/ 下超过 30 天的文件（--no-cleanup 可跳过）
 """
 
 import argparse
@@ -27,6 +28,12 @@ import requests
 # 项目根：若脚本所在目录有 .env 则用脚本目录，否则用上一级（兼容两种仓库结构）
 _SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = _SCRIPT_DIR if (_SCRIPT_DIR / ".env").exists() else _SCRIPT_DIR.parent
+# 单次生图：用户上传图放入 image/，生成图放入 output/（均相对于 skill 根目录，即 script 的上一级）
+BASE = _SCRIPT_DIR.parent
+IMAGE_DIR = BASE / "image"
+OUTPUT_DIR = BASE / "output"
+# 默认清理超过此天数的 image/、output/ 内文件
+CLEANUP_DAYS = 30
 try:
     from dotenv import load_dotenv
     load_dotenv(_SCRIPT_DIR / ".env")
@@ -149,6 +156,28 @@ def _ensure_min_pixels(width: int, height: int) -> tuple[int, int]:
     if w * h < MIN_IMAGE_PIXELS:
         w = h = int(math.ceil(math.sqrt(MIN_IMAGE_PIXELS)))
     return (w, h)
+
+
+def _cleanup_old_images(days: int = CLEANUP_DAYS) -> None:
+    """清理 image/ 与 output/ 目录下超过指定天数的文件，避免占用量累计。"""
+    import time as _time
+    now = _time.time()
+    cutoff = now - days * 86400
+    for folder in (IMAGE_DIR, OUTPUT_DIR):
+        if not folder.exists():
+            continue
+        removed = 0
+        for f in folder.iterdir():
+            if not f.is_file():
+                continue
+            try:
+                if f.stat().st_mtime < cutoff:
+                    f.unlink()
+                    removed += 1
+            except OSError:
+                pass
+        if removed:
+            print(f"[Cleanup] {folder.name}/ 已清理 {removed} 个超过 {days} 天的文件。")
 
 
 def _image_to_base64(image_path: Path) -> str:
@@ -831,16 +860,24 @@ def main():
     parser.add_argument("--prompts-file", help="指定 prompts yaml 文件路径")
     # 单次生图（用户传图+提示词）
     parser.add_argument("--prompt", help="单次生图：提示词")
-    parser.add_argument("--image", help="单次生图：参考图路径（可选，无则文生图）；有参考图时默认输出尺寸与参考图一致")
-    parser.add_argument("--output", default="output.png", help="单次生图：输出图片路径")
+    parser.add_argument("--image", help="单次生图：参考图路径（可选，建议放入 image/ 目录）；有参考图时默认输出尺寸与参考图一致")
+    parser.add_argument("--output", default="output.png", help="单次生图：输出图片路径（默认写入 output/ 目录）")
     parser.add_argument("--size", help="生成尺寸：比例如 16:9、9:16、1:1，或具体 2560x1440（需满足当前模型最小像素要求）")
     parser.add_argument("--width", type=int, help="生成图片宽度（与 --height 同时指定时优先于 --size）")
     parser.add_argument("--height", type=int, help="生成图片高度（与 --width 同时指定）")
+    parser.add_argument("--no-cleanup", action="store_true", help="不清理 image/、output/ 下超过一个月的旧文件")
     args = parser.parse_args()
 
     if args.prompt:
+        # 默认清理 image/、output/ 下超过一个月的文件
+        if not args.no_cleanup:
+            _cleanup_old_images(CLEANUP_DAYS)
+        # 参考图：若为相对路径则相对于 skill 根目录（便于使用 image/xxx.png）
+        ref = None
+        if args.image:
+            p = Path(args.image)
+            ref = (BASE / p).resolve() if not p.is_absolute() else p.resolve()
         # 单次生图模式：解析宽高（ CLI 指定 > 配置 IMAGE_WIDTH/IMAGE_HEIGHT > 参考图尺寸 > 默认 1920x1920）
-        ref = Path(args.image).resolve() if args.image else None
         if ref and not ref.exists():
             print(f"[ERR] 参考图不存在: {ref}")
             sys.exit(1)
@@ -879,7 +916,11 @@ def main():
                 print(f"[ERR] 尺寸 {width}×{height} 不符合要求。{err_msg}")
                 sys.exit(1)
         data = call_image_api(args.prompt, reference_image_path=ref, width=width, height=height)
+        # 输出路径：默认写入 output/ 目录
         out_path = Path(args.output)
+        if out_path.name == "output.png" and (out_path.parent == Path(".") or str(out_path) == "output.png"):
+            OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+            out_path = OUTPUT_DIR / "output.png"
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_bytes(data)
         print(f"[OK] 已保存: {out_path}")

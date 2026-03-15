@@ -14,8 +14,6 @@ __pycache__/
 venv/
 ENV/
 
-# 输出与临时
-*.png
-output.png
-test_*.png
-!README*.png
+# 用户上传与生成目录（避免占用量进入仓库）
+image/
+output/
