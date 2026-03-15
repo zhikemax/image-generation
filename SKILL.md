@@ -29,9 +29,9 @@ metadata:
 
 ## 目录与清理
 
-- **用户上传的图片**：放入本 skill 目录下的 **`image/`**，图生图时使用 `--image image/文件名`（或相对路径，脚本会相对于 skill 根目录解析）。
-- **生成的图片**：默认写入 **`output/`** 目录（不指定 `--output` 时即为 `output/output.png`）。
-- **默认清理**：每次单次生图前会自动清理 **`image/`** 与 **`output/`** 下**超过 30 天**的文件，避免占用量累计；加 `--no-cleanup` 可跳过清理。
+- **用户上传的图片**：调用时传入 `--image` 指向用户上传位置（任意路径即可）。脚本会**识别该路径**：若不在 **`image/`** 目录内，会先**将图片移动进 `image/`**，再使用该路径进行图生图。
+- **生成的图片**：统一写入 **`output/`** 目录（不指定 `--output` 时为 `output/output.png`）。
+- **默认清理**：每次单次生图前会自动清理 **`image/`** 与 **`output/`** 下**超过 30 天**的文件；加 `--no-cleanup` 可跳过清理。
 
 ## Quick Start
 
@@ -57,10 +57,10 @@ python {baseDir}/script/run-imagegen.py --prompt "your prompt" --output output.p
 
 ### 图生图/编辑
 
-将用户上传的参考图保存到 **`image/`** 目录后执行：
+传入用户上传的参考图路径（可为由上传得到任意路径）；脚本会先将其移入 **`image/`**，再生成并写入 **`output/`**：
 
 ```bash
-python {baseDir}/script/run-imagegen.py --prompt "edit instructions" --image image/source.png
+python {baseDir}/script/run-imagegen.py --prompt "edit instructions" --image /path/to/uploaded.png
 ```
 
 不指定 `--output` 时生成图写入 **`output/output.png`**；也可指定 `--output output/自定义名.png`。

@@ -158,6 +158,34 @@ def _ensure_min_pixels(width: int, height: int) -> tuple[int, int]:
     return (w, h)
 
 
+def _ensure_image_in_dir(source: Path) -> Path:
+    """
+    若用户上传的图片不在 image/ 目录内，则移动到 image/ 并返回新路径；
+    若已在 image/ 内则直接返回。保证后续生图使用 image/ 下的路径。
+    """
+    source = source.resolve()
+    if not source.exists() or not source.is_file():
+        return source
+    try:
+        source.relative_to(IMAGE_DIR)
+        return source  # 已在 image/ 下
+    except ValueError:
+        pass
+    IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+    name = source.name
+    dest = IMAGE_DIR / name
+    if dest == source:
+        return source
+    # 若目标已存在且非同一文件，则加时间戳避免覆盖
+    if dest.exists() and dest.resolve() != source:
+        stem, suf = source.stem, source.suffix or ".png"
+        dest = IMAGE_DIR / f"{stem}_{int(time.time())}{suf}"
+    import shutil
+    shutil.move(str(source), str(dest))
+    print(f"[OK] 已将上传图片移至: {dest}")
+    return dest
+
+
 def _cleanup_old_images(days: int = CLEANUP_DAYS) -> None:
     """清理 image/ 与 output/ 目录下超过指定天数的文件，避免占用量累计。"""
     import time as _time
@@ -872,11 +900,13 @@ def main():
         # 默认清理 image/、output/ 下超过一个月的文件
         if not args.no_cleanup:
             _cleanup_old_images(CLEANUP_DAYS)
-        # 参考图：若为相对路径则相对于 skill 根目录（便于使用 image/xxx.png）
+        # 参考图：若为相对路径则相对于 skill 根目录；若不在 image/ 内则先移入 image/ 再生图
         ref = None
         if args.image:
             p = Path(args.image)
             ref = (BASE / p).resolve() if not p.is_absolute() else p.resolve()
+            if ref.exists():
+                ref = _ensure_image_in_dir(ref)
         # 单次生图模式：解析宽高（ CLI 指定 > 配置 IMAGE_WIDTH/IMAGE_HEIGHT > 参考图尺寸 > 默认 1920x1920）
         if ref and not ref.exists():
             print(f"[ERR] 参考图不存在: {ref}")
