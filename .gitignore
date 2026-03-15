@@ -1,0 +1,21 @@
+# 环境与密钥
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+.venv/
+venv/
+ENV/
+
+# 输出与临时
+*.png
+output.png
+test_*.png
+!README*.png
